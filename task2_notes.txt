@@ -1,0 +1,19 @@
+| T2 | `parse_datetime`, `parse_date` | `parsing.py` | 10 |
+### Datetimes (`created_at`, event `ts`)
+
+| Input | Meaning |
+|---|---|
+| empty / `None` | `None` |
+| `YYYY-MM-DD HH:MM[:SS]` or with `T` | Tashkent local time |
+| `DD.MM.YYYY HH:MM[:SS]` | Tashkent local time |
+| `MM/DD/YYYY HH:MM[:SS]` | Tashkent local time (this export comes from a US system) |
+| ending in `Z`, or with an offset like `+03:00` | convert to Tashkent time |
+| 9–11 digits | Unix epoch **seconds** (UTC): convert to Tashkent time |
+| anything else, including impossible dates such as `31.11.2026` | `ValueError` |
+
+Surrounding spaces are ignored. A date without a time is not a valid datetime.
+
+### Dates (`promised_date`)
+`YYYY-MM-DD`, `DD.MM.YYYY` or `MM/DD/YYYY`. Empty means `None`. Anything else raises `ValueError`.
+
+### Weight (`weight_kg`)
