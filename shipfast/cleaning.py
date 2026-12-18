@@ -188,7 +188,7 @@ def clean_shipments(
     return clean, rejects
 
 
-def run():
+def run_cleaning():
     data_path = PACKAGE_DIR.parent / "data"
     carriers, cities = load_reference(data_path)
 

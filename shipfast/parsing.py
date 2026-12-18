@@ -102,11 +102,15 @@ def parse_datetime(value) -> dt.datetime | None:
     if isinstance(value, int) or isinstance(value, str) and value.isdigit():
         if isinstance(value, int):
             value = str(value)
+
         length = len(value)
+
         if length < 9 or length > 11:
             raise ValueError
+
         datetime_utc = dt.datetime.fromtimestamp(int(value), tz=ZoneInfo("UTC"))
         datetime_tash = datetime_utc.astimezone(ZoneInfo(TASHKENT_TIMEZONE))
+
         # print(datetime_utc, datetime_tash, datetime_tash.replace(tzinfo=None))
         return datetime_tash.replace(tzinfo=None)
 
@@ -182,10 +186,14 @@ def parse_weight(value) -> float | None:
     match = re.match(r"^\s*(\d+)([,.]?)(\d*)\s*(kg|g)?\s*$", value, flags=re.IGNORECASE)
     if not match:
         raise ValueError
+
     value = "".join(match.groups()[:-1])
     value = value.replace(",", ".")
+
     value = float(value)
-    if match.group(4) is not None and match.group(4).lower() == "g":
+
+    unit = match.group(4)
+    if unit is not None and unit.lower() == "g":
         value /= 1000
 
     # print(value, "parsed")
@@ -205,6 +213,7 @@ def normalize_phone(value) -> str | None:
         raise ValueError
 
     # print(value, "phone parse")
+
     if len(value) == 9:
         return "+998" + value
     if len(value) == 12 and value.startswith("998"):
@@ -218,10 +227,13 @@ def normalize_phone(value) -> str | None:
 def normalize_status(val):
     if not isinstance(val, str):
         raise ValueError
+
     val = val.strip().lower()
     val = re.sub(r"[-\s]", "_", val)
+
     if val == "canceled":
         val = "cancelled"
     if val in ("created", "in_transit", "delivered", "cancelled", "lost"):
         return val
+
     raise ValueError

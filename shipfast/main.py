@@ -8,8 +8,8 @@ from __future__ import annotations
 import argparse
 import sys
 
-from .cleaning import run
-from .events import read
+from .cleaning import run_cleaning
+from .events import run_events
 
 
 def main(argv=None) -> int:
@@ -21,8 +21,8 @@ def main(argv=None) -> int:
     # ap.add_argument("--dsn", help="optional: also load the clean shipments into PostgreSQL")
     # a = ap.parse_args(argv)
     # raise NotImplementedError("T10: read, clean, read events, metrics, report, customers; write the 5 output files")
-    run()
-    # read()
+    # run_cleaning()
+    run_events()
 
 
 if __name__ == "__main__":
