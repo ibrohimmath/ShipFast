@@ -1,0 +1,12 @@
+| T3 | `normalize_phone`, `parse_weight` | `parsing.py` | 4 |
+### Weight (`weight_kg`)
+A number with `.` or `,` as the decimal separator, optionally followed by a unit, `kg` or `g`
+(case-insensitive, optional space). No unit means kg. Return kilograms rounded to 3 decimals.
+Empty means `None`. Anything else raises `ValueError`.
+
+### Phone (`customer_phone`)
+Keep the digits only. Then:
+- 12 digits starting with `998`: `+` + digits;
+- 9 digits: `+998` + digits;
+- 10 digits starting with `8` (old format): `+998` + the last 9 digits;
+- anything else: `None`. An invalid phone never rejects a row.

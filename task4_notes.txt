@@ -1,0 +1,42 @@
+## T4 · `clean_shipments(raw, carriers, cities) -> (clean, rejects)` (16 points)
+
+`raw` is the DataFrame from `read_shipments()` (already written for you): every value is a
+string. Row number `n` is the n-th data row of `raw`, counting from 1.
+
+**Step 1: missing id.** A row whose `shipment_id` is empty after trimming is rejected with
+reason `MISSING_ID`.
+
+**Step 2: keep the latest version.** For each `shipment_id` (trimmed), keep only the row with
+the greatest `updated_at`. If two rows have the same `updated_at`, the **later row** in the file
+wins. Older versions are dropped silently: they are not rejects.
+
+**Step 3: validate the kept row.** Check in this order and reject with the **first** reason that
+applies:
+
+| Order | Reason | When |
+|---|---|---|
+| 1 | `BAD_DATE` | `created_at` is empty or can't be parsed, or `promised_date` can't be parsed (empty is fine) |
+| 2 | `BAD_WEIGHT` | the weight is empty, can't be parsed, or is ≤ 0 |
+| 3 | `BAD_COST` | the cost is empty, can't be parsed, or is ≤ 0 |
+| 4 | `UNKNOWN_CARRIER` | the carrier code isn't in carriers.json |
+| 5 | `UNKNOWN_CITY` | the origin or destination city is unknown |
+| 6 | `BAD_STATUS` | the status isn't valid after normalisation |
+
+If the latest version of a shipment is invalid, the shipment is rejected, even if an older version
+was valid.
+
+**Return** two DataFrames:
+- **`clean`**, sorted by `shipment_id`, with exactly these columns:
+  - `shipment_id`
+  - `customer_phone`: normalised, or `None`
+  - `carrier_code`: upper case
+  - `origin_city`, `dest_city`: canonical names
+  - `created_at`: datetime
+  - `promised_date`: date, or `None`
+  - `weight_kg`: float
+  - `cost`: Decimal
+  - `currency`: trimmed, upper case
+  - `status`: normalised
+  - `updated_at`: datetime
+- **`rejects`**, sorted by `row`, with columns `row` (int), `shipment_id` (trimmed; `""` for
+  `MISSING_ID`) and `reason`.

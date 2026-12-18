@@ -15,5 +15,3 @@ Surrounding spaces are ignored. A date without a time is not a valid datetime.
 
 ### Dates (`promised_date`)
 `YYYY-MM-DD`, `DD.MM.YYYY` or `MM/DD/YYYY`. Empty means `None`. Anything else raises `ValueError`.
-
-### Weight (`weight_kg`)
