@@ -53,13 +53,18 @@ def clean_shipments(
     raw: pd.DataFrame, carriers: list[dict], cities: dict
 ):  # -> tuple[pd.DataFrame, pd.DataFrame]:
     """T4. Returns (clean, rejects). See TASKS.md for the exact rules, columns and order."""
-    carrier_codes = {c["code"].strip().upper() for c in carriers}
-
+    # add row index
     raw["row"] = raw.index + 1
+    raw["reason"] = ""
+    raw["shipment_id"] = raw["shipment_id"].str.strip()
 
+    raw_empty_shipments_mask = raw["shipment_id"] == ""
+    raw_empty_shipments = raw[raw_empty_shipments_mask]
+    raw_empty_shipments.loc[raw_empty_shipments_mask, "reason"] = "MISSING_ID"
+
+    # last discinct shipments by shipment ordered by updated_at, row
     raw_shipments_last = (
-        raw
-        # raw[~raw_empty_shipments]
+        raw[~raw_empty_shipments_mask]
         .sort_values(by=["updated_at", "row"], ascending=[False, False])[
             ["shipment_id", "updated_at", "row"]
         ]
@@ -67,30 +72,35 @@ def clean_shipments(
         .first()
     )
 
+    # getting last rows
     raw = pd.merge(raw, raw_shipments_last, on=("shipment_id", "updated_at", "row"))
-    raw_empty_shipments = raw["shipment_id"].str.strip() == ""
-    raw["reason"] = ""
-    raw.loc[raw_empty_shipments, "reason"] = "MISSING_ID"
+
+    # raw.loc[raw_empty_shipments_mask, "reason"] = "MISSING_ID"
+    raw = pd.concat([raw, raw_empty_shipments], ignore_index=True)
 
     def resolve_carrier_code(code, carriers):
         normalized_code = code.strip().upper()
         for c in carriers:
             if c["code"].strip().upper() == normalized_code:
-                return True
-        return False
+                return c["code"].strip().upper()
+        return None
 
     def resolve_city(city, cities):
-        normalized_city = city.strip().upper()
+        normalized_city = city.strip().casefold()
         for canonical_city, aliases in cities.items():
-            if normalized_city == canonical_city.strip().upper() or normalized_city in [
-                a.strip().upper() for a in aliases
-            ]:
-                return True
-        return False
+            if (
+                normalized_city == canonical_city.strip().casefold()
+                or normalized_city in [a.strip().casefold() for a in aliases]
+            ):
+                return canonical_city
+        return None
 
     def parse_columns(r):
         try:
             r["created_at"] = parse_datetime(r["created_at"])
+            if r["created_at"] is None:
+                r["reason"] = "BAD_DATE"
+                return r
         except Exception:
             # print(r['created_at'])
             r["reason"] = "BAD_DATE"
@@ -126,13 +136,19 @@ def clean_shipments(
             r["reason"] = "BAD_COST"
             return r
 
-        if not resolve_carrier_code(r["carrier_code"], carriers):
+        carrier_code_resolved = resolve_carrier_code(r["carrier_code"], carriers)
+        if carrier_code_resolved is None:
             r["reason"] = "UNKNOWN_CARRIER"
             return r
+        else:
+            r["carrier_code"] = carrier_code_resolved
 
-        if not resolve_city(r["origin_city"], cities):
+        origin_city_resolved = resolve_city(r["origin_city"], cities)
+        if origin_city_resolved is None:
             r["reason"] = "UNKNOWN_CITY"
             return r
+        else:
+            r["origin_city"] = origin_city_resolved
 
         try:
             r["status"] = normalize_status(r["status"])
@@ -142,16 +158,10 @@ def clean_shipments(
             return r
 
         r["currency"] = r["currency"].strip().upper()
-
-        try:
-            r["customer_phone"] = normalize_phone(r["customer_phone"])
-        except Exception:
-            # print(r['customer_phone'])
-            return r
+        r["customer_phone"] = normalize_phone(r["customer_phone"])
 
         try:
             r["updated_at"] = parse_datetime(r["updated_at"])
-            # print(r["updated_at"])
         except Exception:
             # print(r['updated_at'], 'updated_at')
             return r
@@ -162,28 +172,17 @@ def clean_shipments(
     raw = raw.apply(parse_columns, axis=1)
 
     is_clean = raw["reason"] == ""
-    cleaned_raw = raw[is_clean]
-    cleaned_raw.sort_values(by="shipment_id")
-    clean = cleaned_raw[
-        [
-            "shipment_id",
-            "customer_phone",
-            "carrier_code",
-            "origin_city",
-            "dest_city",
-            "created_at",
-            "promised_date",
-            "weight_kg",
-            "cost",
-            "currency",
-            "status",
-            "updated_at",
-        ]
-    ]
+
+    raw_cleaned = raw[is_clean]
+    raw_cleaned = raw_cleaned.sort_values(by="shipment_id")
+    clean = raw_cleaned[CLEAN_COLUMNS]
+    assert clean["shipment_id"].nunique() == len(
+        clean
+    ), "shipments are not unique in clean"
 
     rejects = raw[~is_clean][["row", "shipment_id", "reason"]]
     rejects["shipment_id"] = rejects["shipment_id"].str.strip()
-    rejects.sort_values(by="row")
+    rejects = rejects.sort_values(by="row")
 
     return clean, rejects
 
@@ -193,4 +192,4 @@ def run_cleaning():
     carriers, cities = load_reference(data_path)
 
     shipments = read_shipments(data_path / "shipments.csv")
-    clean_shipments(shipments, carriers, cities)
+    return clean_shipments(shipments, carriers, cities)

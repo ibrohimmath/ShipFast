@@ -8,18 +8,18 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 
-def parse_amount(value) -> Decimal | int | None:
+def parse_amount(value) -> Decimal | None:
     """T1. A money string (or int/Decimal) -> Decimal with exactly 2 decimals, None if empty, ValueError if invalid."""
     try:
         if value is None:
             return None
         if isinstance(value, int):
-            return value
+            return Decimal(value).quantize(Decimal("0.01"))
         if isinstance(value, Decimal):
             value = str(value)
             dot = value.find(".")
             if dot == -1 or dot >= len(value) - 3:
-                return Decimal(value)
+                return Decimal(value).quantize(Decimal("0.01"))
             raise ValueError
 
         if not isinstance(value, str):
@@ -81,6 +81,8 @@ def parse_amount(value) -> Decimal | int | None:
             value += "0"
 
         # print(value, decimalSep)
+        # print(value)
+
         return Decimal(value)
     except Exception:
         raise ValueError
@@ -180,7 +182,7 @@ def parse_weight(value) -> float | None:
     def round_with_precision(x: float, decimal_digits: int) -> float:
         return int(x * 10**decimal_digits + 0.5) / 10**decimal_digits
 
-    if value == "":
+    if value == "" or value is None:
         return None
 
     match = re.match(r"^\s*(\d+)([,.]?)(\d*)\s*(kg|g)?\s*$", value, flags=re.IGNORECASE)

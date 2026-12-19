@@ -12,6 +12,7 @@ Endpoints (all need the header  X-API-Key: <key>; otherwise 401):
 Like a real API it sometimes fails. The FIRST request for some dates/pages gets a 503, a 429 with a
 Retry-After header, a 500, or an answer that takes several seconds. Asking again works.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,16 +32,25 @@ PAGE_SIZE = 50
 
 def rate_for(day: dt.date, currency: str) -> float:
     """Deterministic: the same date always gives the same rate."""
-    wobble = 1 + 0.012 * math.sin(day.toordinal() / 3.0) + 0.004 * math.cos(day.toordinal() * 1.7)
+    wobble = (
+        1
+        + 0.012 * math.sin(day.toordinal() / 3.0)
+        + 0.004 * math.cos(day.toordinal() * 1.7)
+    )
     return round(BASE[currency] * (1 if currency == "USD" else wobble), 4)
 
 
 class State:
     def __init__(self, customers: list, key: str, flaky: bool, slow_seconds: float):
-        self.customers, self.key, self.flaky, self.slow_seconds = customers, key, flaky, slow_seconds
+        self.customers, self.key, self.flaky, self.slow_seconds = (
+            customers,
+            key,
+            flaky,
+            slow_seconds,
+        )
         self.seen: dict[str, int] = {}
         self.lock = threading.Lock()
-        self.log: list[tuple[str, int]] = []          # (path, status) for every request
+        self.log: list[tuple[str, int]] = []  # (path, status) for every request
 
     def hit(self, path: str) -> int:
         with self.lock:
@@ -50,7 +60,7 @@ class State:
 
 def make_handler(state: State):
     class Handler(BaseHTTPRequestHandler):
-        def log_message(self, *a):                    # quiet
+        def log_message(self, *a):  # quiet
             pass
 
         def send(self, status: int, body, headers: dict | None = None):
@@ -83,11 +93,19 @@ def make_handler(state: State):
                     if mode == 0:
                         return self.send(503, {"error": "service unavailable"})
                     if mode == 1:
-                        return self.send(429, {"error": "too many requests"}, {"Retry-After": "1"})
+                        return self.send(
+                            429, {"error": "too many requests"}, {"Retry-After": "1"}
+                        )
                 if day.weekday() == 6 or day in HOLIDAYS:
                     return self.send(404, {"error": f"no rates published for {day}"})
-                return self.send(200, {"date": day.isoformat(), "base": "USD",
-                                       "rates": {c: rate_for(day, c) for c in BASE}})
+                return self.send(
+                    200,
+                    {
+                        "date": day.isoformat(),
+                        "base": "USD",
+                        "rates": {c: rate_for(day, c) for c in BASE},
+                    },
+                )
             if url.path == "/customers":
                 try:
                     page = int(q.get("page", "1"))
@@ -98,17 +116,36 @@ def make_handler(state: State):
                     if page == 2:
                         return self.send(500, {"error": "internal server error"})
                     if page == 3:
-                        time.sleep(state.slow_seconds)          # slower than any sensible timeout
-                items = state.customers[(page - 1) * PAGE_SIZE: page * PAGE_SIZE]
+                        time.sleep(
+                            state.slow_seconds
+                        )  # slower than any sensible timeout
+                items = state.customers[(page - 1) * PAGE_SIZE : page * PAGE_SIZE]
                 more = page * PAGE_SIZE < len(state.customers)
-                return self.send(200, {"items": items, "page": page, "next_page": page + 1 if more else None})
+                return self.send(
+                    200,
+                    {
+                        "items": items,
+                        "page": page,
+                        "next_page": page + 1 if more else None,
+                    },
+                )
             return self.send(404, {"error": "not found"})
+
     return Handler
 
 
-def make_server(port: int = 8000, key: str = "dev-key", customers_path: str | None = None,
-                flaky: bool = True, slow_seconds: float = 5.0):
-    path = pathlib.Path(customers_path) if customers_path else pathlib.Path(__file__).with_name("customers.json")
+def make_server(
+    port: int = 8000,
+    key: str = "dev-key",
+    customers_path: str | None = None,
+    flaky: bool = True,
+    slow_seconds: float = 5.0,
+):
+    path = (
+        pathlib.Path(customers_path)
+        if customers_path
+        else pathlib.Path(__file__).with_name("customers.json")
+    )
     state = State(json.loads(path.read_text()), key, flaky, slow_seconds)
     srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(state))
     srv.daemon_threads = True
@@ -117,14 +154,20 @@ def make_server(port: int = 8000, key: str = "dev-key", customers_path: str | No
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--key", default="dev-key")
     ap.add_argument("--customers", default=None)
-    ap.add_argument("--no-failures", action="store_true", help="never fail (useful while debugging)")
+    ap.add_argument(
+        "--no-failures", action="store_true", help="never fail (useful while debugging)"
+    )
     a = ap.parse_args()
     s = make_server(a.port, a.key, a.customers, flaky=not a.no_failures)
-    print(f"ShipFast mock API on http://localhost:{a.port}  (X-API-Key: {a.key})  Ctrl+C to stop")
+    print(
+        f"ShipFast mock API on http://localhost:{a.port}  (X-API-Key: {a.key})  Ctrl+C to stop"
+    )
     try:
         s.serve_forever()
     except KeyboardInterrupt:
