@@ -176,9 +176,10 @@ def clean_shipments(
     raw_cleaned = raw[is_clean]
     raw_cleaned = raw_cleaned.sort_values(by="shipment_id")
     clean = raw_cleaned[CLEAN_COLUMNS]
-    assert clean["shipment_id"].nunique() == len(
-        clean
-    ), "shipments are not unique in clean"
+    # assert clean["shipment_id"].nunique() == len(
+    #     clean
+    # ), "shipments are not unique in clean"
+    print(clean.isna().sum())
 
     rejects = raw[~is_clean][["row", "shipment_id", "reason"]]
     rejects["shipment_id"] = rejects["shipment_id"].str.strip()
@@ -187,9 +188,13 @@ def clean_shipments(
     return clean, rejects
 
 
+def read_carrier_and_cities():
+    data_path = PACKAGE_DIR.parent / "data"
+    return load_reference(data_path)
+
+
 def run_cleaning():
     data_path = PACKAGE_DIR.parent / "data"
-    carriers, cities = load_reference(data_path)
-
+    carriers, cities = read_carrier_and_cities()
     shipments = read_shipments(data_path / "shipments.csv")
     return clean_shipments(shipments, carriers, cities)

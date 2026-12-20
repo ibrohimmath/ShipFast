@@ -92,66 +92,6 @@ def read_events(folder) -> tuple[pd.DataFrame, dict]:
     return events, stats
 
 
-# def delivery_metrics(clean: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
-#     """T6. One row per clean shipment: shipment_id, delivered_at, transit_hours, on_time."""
-
-#     # shipments
-#     # Index(['shipment_id', 'customer_phone', 'carrier_code', 'origin_city',
-#     #    'dest_city', 'created_at', 'promised_date', 'weight_kg', 'cost',
-#     #    'currency', 'status', 'updated_at'],
-#     #   dtype='object')
-
-#     # events
-#     # Index(['event_id', 'shipment_id', 'type', 'ts'], dtype='object')
-#     # events types - ['delivered' 'picked_up' 'in_transit' 'out_for_delivery' 'failed_attempt']
-
-#     # print(clean.columns)
-#     # print(events.columns)
-
-#     # print(clean["created_at"].head(n=10))
-#     # print(events["ts"].head(n=10))
-
-#     shipments_earliest_delivered = (
-#         events.query("type == 'delivered'")
-#         .sort_values(by="ts")
-#         .groupby("shipment_id")
-#         .first()
-#     )
-#     shipment_events = pd.merge(
-#         clean, shipments_earliest_delivered, on="shipment_id", how="left"
-#     )
-#     shipment_events["delivered_at"] = shipment_events["ts"].where(
-#         (shipment_events["ts"] >= shipment_events["created_at"])
-#         & (shipment_events["status"] != "cancelled"),
-#         other=None,
-#     )
-#     shipment_events["created_at"] = pd.to_datetime(shipment_events["created_at"])
-#     shipment_events["delivered_at"] = pd.to_datetime(shipment_events["delivered_at"])
-#     shipment_events["promised_date"] = pd.to_datetime(shipment_events["promised_date"])
-#     shipment_events["transit_hours"] = np.where(
-#         shipment_events["delivered_at"].notna(),
-#         np.round(
-#             (shipment_events["delivered_at"] - shipment_events["created_at"])
-#             / pd.Timedelta(hours=1),
-#             2,
-#         ),
-#         None,
-#     )
-#     shipment_events["on_time"] = np.where(
-#         (shipment_events["delivered_at"].notna())
-#         & (shipment_events["promised_date"].notna()),
-#         shipment_events["delivered_at"] <= shipment_events["promised_date"],
-#         None,
-#     )
-#     return shipment_events[
-#         [
-#             "delivered_at",
-#             "transit_hours",
-#             "on_time",
-#         ]
-#     ]
-
-
 def delivery_metrics(clean: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
     delivered = events.query("type == 'delivered'")[["shipment_id", "ts"]]
 
@@ -191,7 +131,12 @@ def delivery_metrics(clean: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
         .reset_index(drop=True)
     )
 
-    print(res.head())
+    # print(len(res), (res["delivered_at"].notna()).sum())
+    # assert res["shipment_id"].nunique() == len(
+    #     res
+    # ), "shipments are not unique in res"
+    print(res.isna().sum())
+
     return res
 
 
