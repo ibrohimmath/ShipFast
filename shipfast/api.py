@@ -61,7 +61,7 @@ class ApiClient:
             if attempt < self.max_retries:
                 self.sleep(self.backoff * 2**attempt)
 
-        print(path)
+        # print(path)
         raise ApiError(last_status)
 
     def get_rates(self, day: dt.date) -> dict:
