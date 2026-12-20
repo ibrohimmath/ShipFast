@@ -59,7 +59,7 @@ def clean_shipments(
     raw["shipment_id"] = raw["shipment_id"].str.strip()
 
     raw_empty_shipments_mask = raw["shipment_id"] == ""
-    raw_empty_shipments = raw[raw_empty_shipments_mask]
+    raw_empty_shipments = raw[raw_empty_shipments_mask].copy()
     raw_empty_shipments.loc[raw_empty_shipments_mask, "reason"] = "MISSING_ID"
 
     # last discinct shipments by shipment ordered by updated_at, row
@@ -96,11 +96,13 @@ def clean_shipments(
         return None
 
     def parse_columns(r):
+        if r["reason"] != "":
+            return r
         try:
-            r["created_at"] = parse_datetime(r["created_at"])
-            if r["created_at"] is None:
+            if r["created_at"] is None or r["created_at"].strip() == "":
                 r["reason"] = "BAD_DATE"
                 return r
+            r["created_at"] = parse_datetime(r["created_at"])
         except Exception:
             # print(r['created_at'])
             r["reason"] = "BAD_DATE"
@@ -150,6 +152,13 @@ def clean_shipments(
         else:
             r["origin_city"] = origin_city_resolved
 
+        dest_city_resolved = resolve_city(r["dest_city"], cities)
+        if dest_city_resolved is None:
+            r["reason"] = "UNKNOWN_CITY"
+            return r
+        else:
+            r["dest_city"] = dest_city_resolved
+
         try:
             r["status"] = normalize_status(r["status"])
         except Exception:
@@ -179,7 +188,7 @@ def clean_shipments(
     # assert clean["shipment_id"].nunique() == len(
     #     clean
     # ), "shipments are not unique in clean"
-    print(clean.isna().sum())
+    # print(clean.isna().sum())
 
     rejects = raw[~is_clean][["row", "shipment_id", "reason"]]
     rejects["shipment_id"] = rejects["shipment_id"].str.strip()

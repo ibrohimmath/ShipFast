@@ -135,7 +135,7 @@ def delivery_metrics(clean: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
     # assert res["shipment_id"].nunique() == len(
     #     res
     # ), "shipments are not unique in res"
-    print(res.isna().sum())
+    # print(res.isna().sum())
 
     return res
 
